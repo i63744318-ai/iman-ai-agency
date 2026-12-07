@@ -1,0 +1,1 @@
+{"dependencies":{"@supabase/supabase-js":"^2.45.0"},"description":"iman AI Agency — bilingual black and yellow website with lead scoring, CRM admin, and Telegram notifications.","engines":{"node":">=18"},"name":"iman-ai-agency","private":true,"scripts":{"dev":"npx netlify dev"},"version":"1.0.0"}

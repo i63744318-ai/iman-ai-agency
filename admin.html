@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Admin — iman</title>
+<link rel="stylesheet" href="/assets/css/style.css">
+</head>
+<body>
+<header class="nav"><div class="container nav-inner">
+  <a class="logo" href="/">im<b>an</b></a>
+  <span class="small">Admin / CRM</span>
+</div></header>
+<main><section><div class="container admin-box">
+  <h1 class="section-title">پنل <span>ادمین</span></h1>
+  <p class="small">لیدها بر اساس نمره، از بالا به پایین مرتب می‌شوند. رمز ادمین فقط در سرور بررسی می‌شود.</p>
+
+  <div id="loginBox" class="form-wrap">
+    <label for="pw">رمز ادمین</label>
+    <input id="pw" type="password" autocomplete="current-password">
+    <div style="margin-top:16px"><button class="btn" id="loginBtn" type="button">ورود</button></div>
+    <div id="loginMsg" class="form-msg"></div>
+  </div>
+
+  <div id="panel" style="display:none">
+    <div id="stats" class="small" style="margin:12px 0"></div>
+    <div style="display:flex; gap:10px; flex-wrap:wrap; margin-bottom:16px">
+      <button class="btn btn-ghost" id="refreshBtn" type="button">به‌روزرسانی لیست</button>
+      <button class="btn btn-ghost" id="logoutBtn" type="button">خروج</button>
+    </div>
+    <div id="leads"></div>
+
+    <h2 style="margin-top:36px">تنظیمات AI API</h2>
+    <p class="small">کلید و آدرس را اینجا وارد کنید تا لیست مدل‌ها گرفته شود. این مقادیر فقط در مرورگر شما ذخیره می‌شوند؛ برای اینکه تحلیل لید در سایت هم با همین سرویس انجام شود، همان مقادیر را در Netlify → Environment variables با نام‌های AI_API_KEY ،AI_BASE_URL و AI_MODEL تنظیم کنید.</p>
+    <div class="form-wrap">
+      <label for="aiUrl">AI Base URL</label>
+      <input id="aiUrl" dir="ltr" style="text-align:left" placeholder="https://api.example.com">
+      <label for="aiKey">AI API Key</label>
+      <input id="aiKey" type="password" dir="ltr" style="text-align:left" autocomplete="off">
+      <div style="margin-top:16px"><button class="btn" id="fetchModelsBtn" type="button">دریافت لیست مدل‌ها</button></div>
+      <div id="modelsMsg" class="form-msg"></div>
+      <div id="modelsList" style="display:flex; gap:8px; flex-wrap:wrap; margin-top:12px"></div>
+      <label for="aiModel">مدل انتخاب‌شده (AI_MODEL)</label>
+      <input id="aiModel" dir="ltr" style="text-align:left" placeholder="model-name">
+      <p class="small" id="modelHint"></p>
+    </div>
+  </div>
+</div></section></main>
+<script src="/assets/js/admin.js"></script>
+</body>
+</html>
