@@ -3,6 +3,12 @@ const crypto = require('crypto');
 const SERVICE_FA = { website:'ساخت وب‌سایت', automation:'ساخت اتومیشن', training:'آموزش هوش مصنوعی' };
 const SERVICES = Object.keys(SERVICE_FA);
 const env = k => (process.env[k] || '').trim();
+const envAny = (...ks) => { for (const k of ks) { const v = env(k); if (v) return v; } return ''; };
+// Short aliases Iman used in Netlify UI; canonical names stay primary.
+const aiKey = () => envAny('AI_API_KEY', 'ai');
+const telegramToken = () => envAny('TELEGRAM_BOT_TOKEN', 'telegrambot');
+const adminPassword = () => envAny('ADMIN_PASSWORD', 'adminpass');
+const supabaseKey = () => envAny('SUPABASE_SERVICE_ROLE_KEY', 'supabasekey', 'SUPABASE_KEY');
 function json(status, body, extra={}) { return { statusCode: status, headers: { 'Content-Type':'application/json; charset=utf-8', 'X-Content-Type-Options':'nosniff', ...extra }, body: JSON.stringify(body) }; }
 // best-effort in-memory rate limit (per warm instance)
 const buckets = new Map();
@@ -23,7 +29,7 @@ function validateLead(body={}) {
   return { errors, lead:{name,phone,email,service,description} };
 }
 async function scoreLead(lead){
-  const base=env('AI_BASE_URL').replace(/\/$/,''), key=env('AI_API_KEY'), model=env('AI_MODEL')||'gpt-4o-mini';
+  const base=env('AI_BASE_URL').replace(/\/$/,''), key=aiKey(), model=env('AI_MODEL')||'gpt-4o-mini';
   if(!base||!key) return null;
   const prompt=['تو تحلیل‌گر فروش یک آژانس هوش مصنوعی هستی. این لید را ارزیابی کن و فقط JSON برگردان:','{"score": <عدد ۱ تا ۱۰۰>, "summary": "<خلاصه فارسی حداکثر دو جمله>"}','معیار: وضوح نیاز، جدیت/بودجه احتمالی، فوریت، تناسب با خدمات (وب‌سایت، اتومیشن، آموزش هوش مصنوعی).','',`نام: ${lead.name}`,`خدمت: ${SERVICE_FA[lead.service]}`,`توضیح: ${lead.description}`].join('\n');
   try{
@@ -36,15 +42,15 @@ async function scoreLead(lead){
 }
 const esc=s=>String(s??'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
 async function sendTelegram(lead,id){
-  const token=env('TELEGRAM_BOT_TOKEN'), chat=env('TELEGRAM_CHAT_ID');
+  const token=telegramToken(), chat=env('TELEGRAM_CHAT_ID');
   if(!token||!chat) return false;
   const text=['🔔 <b>لید جدید — آژانس IMAN</b>','',`👤 نام: ${esc(lead.name)}`,`📱 موبایل: ${esc(lead.phone)}`,`✉️ ایمیل: ${esc(lead.email)}`,`🛠 خدمت: ${esc(SERVICE_FA[lead.service]||lead.service)}`,lead.score!=null?`⭐ نمره هوش مصنوعی: <b>${lead.score}/100</b>`:'⭐ نمره: —',lead.ai_summary?`🧠 تحلیل: ${esc(lead.ai_summary)}`:'','',`📝 توضیح پروژه:\n${esc(lead.description)}`,'',id?`#lead_${id}`:''].filter(Boolean).join('\n');
   try{ const r=await fetch(`https://api.telegram.org/bot${token}/sendMessage`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({chat_id:chat,text,parse_mode:'HTML'}),signal:AbortSignal.timeout(10000)}); return r.ok; }catch{ return false; }
 }
 // Supabase REST (service role, server-side only)
-const sbReady=()=>!!(env('SUPABASE_URL')&&env('SUPABASE_SERVICE_ROLE_KEY'));
+const sbReady=()=>!!(env('SUPABASE_URL')&&supabaseKey());
 async function sb(path,opts={}){
-  const key=env('SUPABASE_SERVICE_ROLE_KEY');
+  const key=supabaseKey();
   const r=await fetch(`${env('SUPABASE_URL').replace(/\/$/,'')}/rest/v1/${path}`,{...opts,headers:{apikey:key,Authorization:`Bearer ${key}`,'Content-Type':'application/json',...(opts.headers||{})},signal:AbortSignal.timeout(15000)});
   const text=await r.text(); let data=null; try{data=text?JSON.parse(text):null;}catch{}
   if(!r.ok) throw new Error(`supabase ${r.status}`);
@@ -54,7 +60,7 @@ const insertLead=row=>sb('leads',{method:'POST',headers:{Prefer:'return=represen
 const listLeads=()=>sb('leads?select=*&order=score.desc.nullslast,created_at.desc&limit=200');
 const updateLeadStatus=(id,status)=>sb(`leads?id=eq.${encodeURIComponent(id)}`,{method:'PATCH',headers:{Prefer:'return=representation'},body:JSON.stringify({status})}).then(d=>d&&d[0]);
 // Admin session: stateless HMAC-signed cookie
-function secret(){ return env('SESSION_SECRET')||env('ADMIN_PASSWORD')||env('ADMIN_PASSWORD_HASH')||'change-me'; }
+function secret(){ return env('SESSION_SECRET')||adminPassword()||env('ADMIN_PASSWORD_HASH')||'change-me'; }
 function sign(payload){ return crypto.createHmac('sha256',secret()).update(payload).digest('base64url'); }
 function makeSession(){ const exp=Date.now()+1000*60*60*12; const p=Buffer.from(JSON.stringify({exp})).toString('base64url'); return `${p}.${sign(p)}`; }
 function sessionOk(event){
@@ -66,7 +72,7 @@ function sessionOk(event){
   try{ return JSON.parse(Buffer.from(p,'base64url').toString()).exp>Date.now(); }catch{ return false; }
 }
 function passwordOk(pw){
-  const hash=env('ADMIN_PASSWORD_HASH'), plain=env('ADMIN_PASSWORD');
+  const hash=env('ADMIN_PASSWORD_HASH'), plain=adminPassword();
   if(hash){ const h=crypto.createHash('sha256').update(String(pw)).digest('hex'); const a=Buffer.from(h),b=Buffer.from(hash.toLowerCase()); return a.length===b.length&&crypto.timingSafeEqual(a,b); }
   if(!plain) return false;
   const a=Buffer.from(String(pw)), b=Buffer.from(plain);

@@ -30,15 +30,15 @@ module.exports = {
   allowedOrigin: (process.env.ALLOWED_ORIGIN || '').trim(),
   ai: {
     baseUrl: (process.env.AI_BASE_URL || '').trim().replace(/\/+$/, ''),
-    apiKey: (process.env.AI_API_KEY || '').trim(),
+    apiKey: (process.env.AI_API_KEY || process.env.ai || '').trim(),
     model: (process.env.AI_MODEL || 'gpt-4o-mini').trim(),
   },
   telegram: {
-    botToken: (process.env.TELEGRAM_BOT_TOKEN || '').trim(),
+    botToken: (process.env.TELEGRAM_BOT_TOKEN || process.env.telegrambot || '').trim(),
     chatId: (process.env.TELEGRAM_CHAT_ID || '').trim(),
   },
   admin: {
-    password: process.env.ADMIN_PASSWORD || '',
+    password: process.env.ADMIN_PASSWORD || process.env.adminpass || '',
     passwordHash: (process.env.ADMIN_PASSWORD_HASH || '').trim().toLowerCase(),
   },
   limits: {
