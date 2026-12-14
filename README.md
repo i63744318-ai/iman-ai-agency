@@ -68,3 +68,32 @@ public/js/           پس‌زمینه سه‌بعدی، فرم، پنل
 - متغیرهای `.env` را در پنل هاست ست کن و `NODE_ENV=production` بگذار (کوکی امن و HSTS فعال می‌شود)
 - پشت HTTPS اجراش کن (مثلاً با Caddy/Nginx به‌عنوان reverse proxy)
 - پوشه `data/` باید روی دیسک ماندگار باشد تا لیدها پاک نشوند
+
+---
+
+## انتشار روی Netlify + Supabase
+
+سایت جدید روی Netlify به‌صورت استاتیک از پوشه `public` سرو می‌شود و بک‌اند آن Netlify Functions است (`netlify/functions/api.js`). تنظیمات در `netlify.toml` است: مسیر `/api/*` به فانکشن می‌رود و `/admin` پنل ادمین را باز می‌کند.
+
+### قدم ۱ — Supabase (یک بار)
+1. در [supabase.com](https://supabase.com) پروژه بساز.
+2. فایل `supabase/schema.sql` را در **SQL Editor** اجرا کن (جدول `leads` + RLS).
+3. از **Settings → API** این دو مقدار را بردار: `Project URL` و کلید `service_role`.
+
+### قدم ۲ — متغیرهای محیطی Netlify
+در Netlify: **Site settings → Environment variables** این‌ها را اضافه کن:
+
+| متغیر | مقدار |
+|---|---|
+| `AI_BASE_URL` | `https://api.jarvis.you/v1` |
+| `AI_API_KEY` | کلید API (محرمانه) |
+| `AI_MODEL` | `gpt-4o-mini` |
+| `TELEGRAM_BOT_TOKEN` | توکن ربات (محرمانه) |
+| `TELEGRAM_CHAT_ID` | آی‌دی عددی تلگرام |
+| `ADMIN_PASSWORD` | رمز پنل ادمین (محرمانه) |
+| `SUPABASE_URL` | آدرس پروژه Supabase |
+| `SUPABASE_SERVICE_ROLE_KEY` | کلید service_role (محرمانه) |
+| `SESSION_SECRET` | یک رشته تصادفی طولانی (اختیاری ولی توصیه‌شده) |
+
+### قدم ۳ — دیپلوی
+با پوش به شاخه `main` گیت‌هاب، Netlify خودکار دیپلوی می‌کند. اگر Supabase تنظیم نشده باشد، لید باز هم به تلگرام ارسال می‌شود (`stored=false`) و گم نمی‌شود.
