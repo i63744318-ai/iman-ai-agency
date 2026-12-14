@@ -1,5 +1,12 @@
-# Files AI tools should not read or index.
+# Files AI assistants must never read or share
 .env
-.env.local
+.env.*
+!.env.example
+data/
+*.db
+*.db-journal
+*.db-wal
+*.db-shm
+*.sqlite
 node_modules/
-.netlify/
+*.log

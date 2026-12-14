@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>پنل مدیریت | IMAN</title>
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#0a0a0a">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@300;400;500;700;800;900&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/css/styles.css">
+</head>
+<body>
+<header class="navbar">
+  <div class="container nav-inner">
+    <a href="/" class="logo"><span class="logo-mark">I</span>
+      <span class="logo-text">IMAN<em>ADMIN PANEL</em></span></a>
+    <button class="btn btn-ghost btn-sm" id="logoutBtn" hidden>خروج</button>
+  </div>
+</header>
+
+<main class="admin-wrap">
+  <!-- Login -->
+  <form class="login-box" id="loginForm">
+    <h1 style="font-size:1.5rem;font-weight:900">ورود به پنل مدیریت 🔐</h1>
+    <div class="field" style="text-align:right">
+      <label for="password">رمز عبور ادمین</label>
+      <input id="password" type="password" autocomplete="current-password" required>
+    </div>
+    <button class="btn btn-gold btn-block" type="submit" id="loginBtn">ورود</button>
+    <p class="form-msg" id="loginMsg" role="status"></p>
+  </form>
+
+  <!-- Leads -->
+  <section id="panel" hidden>
+    <div class="admin-head">
+      <h1 style="font-size:1.6rem;font-weight:900">لیدها <span class="gold">(به ترتیب نمره)</span></h1>
+      <button class="btn btn-ghost btn-sm" id="refreshBtn">↻ تازه‌سازی</button>
+    </div>
+    <p style="color:var(--muted);margin-bottom:20px">اول با لیدهای نمره بالاتر تماس بگیر ⭐</p>
+    <div class="lead-list" id="leadList"></div>
+  </section>
+</main>
+
+<script src="/js/admin.js"></script>
+</body>
+</html>

@@ -1,5 +1,26 @@
+# Secrets — never commit
 .env
-.env.local
+.env.*
+!.env.example
+
+# Dependencies & build
 node_modules/
-.netlify/
+dist/
+
+# Database & runtime data
+data/
+*.db
+*.db-journal
+*.db-wal
+*.db-shm
+*.sqlite
+
+# Logs
+*.log
+logs/
+
+# OS / editor
 .DS_Store
+Thumbs.db
+.vscode/
+.idea/

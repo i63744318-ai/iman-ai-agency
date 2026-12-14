@@ -1,82 +1,70 @@
-# iman — AI Agency Website
+# آژانس هوش مصنوعی IMAN 🚀
 
-Bilingual (Persian / English, RTL / LTR) black-and-yellow website for the iman AI agency.
-Responsive for mobile, iPhone, iPad, Windows and Mac. Live animated 3D-style hero
-(canvas animation, no static photo).
+وب‌سایت فارسی (راست‌چین) مشکی‌طلایی + فرم لید + نمره‌دهی هوش مصنوعی + CRM پنل ادمین + اعلان تلگرام.
+بدون هیچ وابستگی خارجی — فقط Node.js نسخه ۲۲.۵ به بالا لازم است.
 
-Sections: navbar, animated hero, three services (website building, automation
-building, AI training), about, contact form, admin CRM panel.
+## بخش‌های سایت
+- **نوبار** — لوگو، لینک‌ها، دکمه «شروع پروژه» (در موبایل منوی همبرگری)
+- **هیرو** — پس‌زمینه سه‌بعدی متحرک «زمین تخت» (دیسک چرخان مشکی‌طلایی با قاره‌ها و حلقه مداری)
+- **خدمات** — ساخت وب‌سایت / ساخت اتومیشن / آموزش هوش مصنوعی
+- **درباره ما**
+- **تماس با ما** — فرم لید: نام، موبایل، ایمیل، نوع خدمت، توضیح پروژه
+- **پنل ادمین** در `/admin` — لیدها به ترتیب نمره هوش مصنوعی، تغییر وضعیت پیگیری
 
-## How lead scoring works
-
-1. A visitor submits the contact form (name, phone, email, message, service).
-2. The Netlify Function `submit-lead` scores the lead 0–100 with a simple
-   1–2 line Persian summary, using the AI API configured in env vars.
-3. The lead is saved to the Supabase `leads` table (ordered by score in admin).
-4. The lead is sent to Telegram.
-5. If the AI API is not configured or fails, a local heuristic score is used
-   instead — the form never breaks.
-
-The admin panel (`/admin.html`) logs in with a server-checked password and
-lists leads by score (highest first), with status change and delete. In admin
-settings you can enter the AI key + base URL and fetch the model list; pick a
-model and set it as `AI_MODEL` in Netlify.
-
-## Supabase (already set up)
-
-- Project URL: `https://iglxnfiyvbnlzjbnzgiy.supabase.co`
-- Table `leads` already exists with columns: `id uuid`, `name`, `phone`,
-  `email`, `message`, `service`, `score`, `summary`, `status` (default
-  `'new'`), `created_at`.
-- If you need to recreate it, run `supabase.sql` in Supabase → SQL Editor.
-- Use the **service role key** only in Netlify env vars (server functions).
-  Never put it in frontend code.
-
-## Deploy — GitHub + Netlify
-
-1. Push this folder to a GitHub repo:
-   ```bash
-   git init
-   git add .
-   git commit -m "iman AI agency"
-   git remote add origin https://github.com/<you>/iman-ai-agency.git
-   git push -u origin main
-   ```
-2. In Netlify: **Add new site → Import an existing project → GitHub**,
-   pick the repo. Build settings are in `netlify.toml` (publish `.`,
-   functions `netlify/functions`). No build command is needed.
-3. In Netlify → **Site settings → Environment variables**, set:
-   - `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`
-   - `AI_API_KEY`, `AI_BASE_URL`, `AI_MODEL`
-   - `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID`
-   - `ADMIN_PASSWORD` (choose a strong password for `/admin.html`)
-4. Deploy, then test: submit a lead from the contact form, check the
-   Supabase `leads` table, the admin panel, and Telegram.
-
-## Local dev
-
+## راه‌اندازی
 ```bash
-cp .env.example .env   # fill in real values, never commit .env
-npm install
-npx netlify dev
+# 1) فایل تنظیمات را بساز
+cp .env.example .env
+
+# 2) .env را پر کن (پایین توضیح داده شده)
+# 3) اجرا
+npm start
+# سایت: http://localhost:3000   پنل: http://localhost:3000/admin
 ```
 
-## Security
+## پر کردن `.env`
+| متغیر | توضیح |
+|---|---|
+| `PORT` | پورت سرور (پیش‌فرض 3000) |
+| `AI_BASE_URL` | آدرس پایه API سازگار با OpenAI، بدون اسلش آخر؛ مثل `https://api.openai.com/v1` یا آدرس سرویس غیررسمی |
+| `AI_API_KEY` | کلید API — فقط سمت سرور می‌ماند، هرگز وارد مرورگر نمی‌شود |
+| `AI_MODEL` | نام مدل، مثل `gpt-4o-mini` |
+| `TELEGRAM_BOT_TOKEN` | توکن ربات تلگرام از [@BotFather](https://t.me/BotFather) |
+| `TELEGRAM_CHAT_ID` | آی‌دی عددی چت تو (از [@userinfobot](https://t.me/userinfobot)؛ اول به رباتت پیام بده) |
+| `ADMIN_PASSWORD` | رمز پنل ادمین — حتماً عوضش کن |
+| `ADMIN_PASSWORD_HASH` | (اختیاری و امن‌تر) هش SHA-256 رمز؛ اگر ست شود جای رمز ساده را می‌گیرد |
 
-- All secrets only in Netlify env vars / server functions, never in frontend code.
-- Supabase queries use the Supabase JS client (parameterized, no raw SQL
-  from user input).
-- Rate limiting in `submit-lead`: max 5 leads per IP per 15 minutes.
-- Input validation, length limits, email check, honeypot field.
-- Admin password is checked server-side with a SHA-256 hash comparison
-  and an HMAC token; the password is never sent back to the client.
-- `.env`, `.gitignore` and `.chatgptignore` are included.
+ساخت هش رمز:
+```bash
+node -e "console.log(require('crypto').createHash('sha256').update('رمز-تو').digest('hex'))"
+```
 
-## Files
+> اگر API هوش مصنوعی یا تلگرام تنظیم نشده باشد یا از کار بیفتد، لید باز هم ذخیره می‌شود و سایت کار می‌کند؛ فقط نمره/اعلان آن لید خالی می‌ماند.
 
-- `index.html`, `admin.html`
-- `assets/css/style.css`, `assets/js/main.js`, `assets/js/admin.js`
-- `netlify/functions/submit-lead.js` — scoring, Supabase save, Telegram
-- `netlify/functions/admin-leads.js` — login, list, status, delete
-- `netlify/functions/fetch-models.js` — model list from the AI API
-- `netlify.toml`, `package.json`, `supabase.sql`, `.env.example`
+## امنیت
+- `.env` در `.gitignore` و `.chatgptignore` است؛ کلیدها هرگز کامیت نمی‌شوند
+- کوئری‌های دیتابیس همگی پارامتری‌اند (ضد SQL Injection)
+- Rate limit فرم لید (۵ بار / ۱۰ دقیقه برای هر IP) + سقف روزانه IP
+- Rate limit لاگین ادمین (۵ تلاش / ۱۵ دقیقه)، کوکی `httpOnly` + `SameSite=Strict`، مقایسه رمز timing-safe
+- هدرهای امنیتی (CSP، X-Frame-Options و…)، CORS محدود به همان دامنه، سقف حجم درخواست ۳۲KB
+- تله اسپم (honeypot) و اعتبارسنجی کامل ورودی‌ها در سرور
+
+## ساختار پروژه
+```
+server.js            سرور و مسیرهای API
+src/env.js           خواندن .env
+src/db.js            دیتابیس SQLite (data/leads.db)
+src/ai.js            نمره‌دهی لید با API سازگار با OpenAI
+src/telegram.js      ارسال لید به تلگرام
+src/security.js      هدرها، rate limit، سشن ادمین
+public/index.html    صفحه اصلی
+public/admin.html    پنل ادمین
+public/css/          استایل (ریسپانسیو: موبایل، آیفون، آیپد، دسکتاپ)
+public/js/           پس‌زمینه سه‌بعدی، فرم، پنل
+```
+
+## دیپلوی
+- هر هاستی که Node 22+ اجرا کند (VPS، Railway، Render و…)
+- متغیرهای `.env` را در پنل هاست ست کن و `NODE_ENV=production` بگذار (کوکی امن و HSTS فعال می‌شود)
+- پشت HTTPS اجراش کن (مثلاً با Caddy/Nginx به‌عنوان reverse proxy)
+- پوشه `data/` باید روی دیسک ماندگار باشد تا لیدها پاک نشوند
