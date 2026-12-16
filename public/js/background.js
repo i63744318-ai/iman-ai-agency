@@ -1,200 +1,209 @@
 'use strict';
-/* Animated 3D flat Earth hero background (canvas, no libraries).
-   A tilted rotating disc: gold continents on a dark ocean, glowing ice-wall
-   rim, latitude rings, extruded edge for thickness, stars and an orbit ring
-   with satellites. Black & gold brand. Performant on mobile (capped DPR,
-   fewer stars), respects prefers-reduced-motion, pauses when tab hidden. */
+/* Quality 3D solar system — raw WebGL, no libraries.
+   Lit sphere meshes (sun + 6 planets, Saturn ring), orbit paths, starfield,
+   depth-tested, tilted camera, slow rotation, pointer parallax.
+   Mobile-safe: capped DPR, pauses offscreen/hidden, reduced-motion = still frame. */
 (function () {
   const canvas = document.getElementById('heroCanvas');
   if (!canvas) return;
-  const ctx = canvas.getContext('2d');
-  const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const gl = canvas.getContext('webgl', { antialias: true, alpha: true });
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if (!gl) { canvas.style.display = 'none'; return; }
 
-  let w = 0, h = 0, stars = [], raf = null, visible = true;
-  let angle = 0;                 // disc rotation
-  let mouseX = 0.5, mouseY = 0.5;
+  const VS = `attribute vec3 p; attribute vec3 n; uniform mat4 mvp; uniform mat4 model;
+    varying vec3 vN; varying vec3 vW;
+    void main(){ vec4 w=model*vec4(p,1.); vW=w.xyz; vN=mat3(model)*n; gl_Position=mvp*vec4(p,1.); }`;
+  const FS = `precision mediump float; varying vec3 vN; varying vec3 vW;
+    uniform vec3 col; uniform float glow; uniform vec3 cam;
+    void main(){ vec3 N=normalize(vN); vec3 L=normalize(-vW);
+      float d=max(dot(N,L),0.); vec3 V=normalize(cam-vW);
+      float fres=pow(1.-max(dot(N,V),0.),2.5);
+      vec3 c=col*(0.16+0.95*d)+col*fres*0.35+col*glow;
+      gl_FragColor=vec4(c,1.); }`;
+  const VS2 = `attribute vec3 p; uniform mat4 mvp; void main(){ gl_Position=mvp*vec4(p,1.); gl_PointSize=1.6; }`;
+  const FS2 = `precision mediump float; uniform vec4 col; void main(){ gl_FragColor=col; }`;
 
-  // Continent blobs in polar coords: [angleDeg, radius01, size01]
-  const CONTINENTS = [
-    // Americas-ish cluster
-    [200, .55, .20], [215, .62, .16], [190, .48, .13], [228, .45, .11], [205, .72, .10],
-    // Europe/Africa-ish cluster
-    [300, .38, .12], [315, .55, .19], [330, .68, .13], [305, .70, .10], [322, .42, .09],
-    // Asia-ish cluster
-    [20, .45, .20], [40, .58, .16], [5, .62, .12], [55, .42, .11], [30, .72, .09],
-    // Oceania-ish + scattered islands
-    [95, .72, .10], [110, .62, .07], [140, .80, .06], [260, .82, .06], [350, .85, .05],
-    [160, .35, .07], [75, .30, .06],
+  function prog(vs, fs) {
+    const sh = (t, src) => { const s = gl.createShader(t); gl.shaderSource(s, src); gl.compileShader(s); return s; };
+    const pr = gl.createProgram();
+    gl.attachShader(pr, sh(gl.VERTEX_SHADER, vs)); gl.attachShader(pr, sh(gl.FRAGMENT_SHADER, fs));
+    gl.linkProgram(pr); return pr;
+  }
+  const P = prog(VS, FS), P2 = prog(VS2, FS2);
+  const loc = (pr, n) => gl.getUniformLocation(pr, n);
+
+  // Sphere mesh (positions + normals + indices)
+  function sphere(seg) {
+    const pos = [], idx = [];
+    for (let i = 0; i <= seg; i++) {
+      const th = i / seg * Math.PI;
+      for (let j = 0; j <= seg; j++) {
+        const ph = j / seg * Math.PI * 2;
+        pos.push(Math.sin(th) * Math.cos(ph), Math.cos(th), Math.sin(th) * Math.sin(ph));
+      }
+    }
+    for (let i = 0; i < seg; i++) for (let j = 0; j < seg; j++) {
+      const a = i * (seg + 1) + j, b = a + seg + 1;
+      idx.push(a, b, a + 1, b, b + 1, a + 1);
+    }
+    const vb = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, vb);
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(pos), gl.STATIC_DRAW);
+    const ib = gl.createBuffer(); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ib);
+    gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint16Array(idx), gl.STATIC_DRAW);
+    return { vb, ib, count: idx.length };
+  }
+  const sph = sphere(innerWidth < 768 ? 24 : 36);
+
+  // Ring mesh (flat annulus in XZ)
+  function ring(r0, r1, seg) {
+    const pos = [], idx = [];
+    for (let j = 0; j <= seg; j++) {
+      const a = j / seg * Math.PI * 2, c = Math.cos(a), s = Math.sin(a);
+      pos.push(c * r0, 0, s * r0, c * r1, 0, s * r1);
+    }
+    for (let j = 0; j < seg; j++) { const a = j * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
+    const vb = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, vb);
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(pos), gl.STATIC_DRAW);
+    const ib = gl.createBuffer(); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ib);
+    gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint16Array(idx), gl.STATIC_DRAW);
+    return { vb, ib, count: idx.length };
+  }
+  const satRing = ring(1.45, 2.25, 64);
+
+  // Orbit line + stars buffers
+  function lineBuf(pts) {
+    const vb = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, vb);
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(pts), gl.STATIC_DRAW);
+    return { vb, count: pts.length / 3 };
+  }
+  const orbitPts = [];
+  for (let j = 0; j <= 128; j++) { const a = j / 128 * Math.PI * 2; orbitPts.push(Math.cos(a), 0, Math.sin(a)); }
+  const orbit = lineBuf(orbitPts);
+  const starPts = [];
+  for (let i = 0; i < 420; i++) {
+    const a = Math.random() * Math.PI * 2, b = Math.acos(2 * Math.random() - 1), r = 26 + Math.random() * 18;
+    starPts.push(r * Math.sin(b) * Math.cos(a), r * Math.cos(b) * .55, r * Math.sin(b) * Math.sin(a));
+  }
+  const stars = lineBuf(starPts);
+
+  // Minimal mat4 helpers (column-major)
+  const I = () => [1,0,0,0, 0,1,0,0, 0,0,1,0, 0,0,0,1];
+  const mul = (a, b) => { const o = new Array(16).fill(0);
+    for (let c = 0; c < 4; c++) for (let r = 0; r < 4; r++)
+      for (let k = 0; k < 4; k++) o[c*4+r] += a[k*4+r] * b[c*4+k]; return o; };
+  const persp = (fov, asp, n, f) => { const t = 1 / Math.tan(fov/2), o = new Array(16).fill(0);
+    o[0]=t/asp; o[5]=t; o[10]=(f+n)/(n-f); o[11]=-1; o[14]=2*f*n/(n-f); return o; };
+  const trans = (x,y,z) => { const o=I(); o[12]=x; o[13]=y; o[14]=z; return o; };
+  const scal = s => { const o=I(); o[0]=o[5]=o[10]=s; return o; };
+  const rotX = a => { const o=I(),c=Math.cos(a),s=Math.sin(a); o[5]=c;o[6]=s;o[9]=-s;o[10]=c; return o; };
+  const rotY = a => { const o=I(),c=Math.cos(a),s=Math.sin(a); o[0]=c;o[2]=-s;o[8]=s;o[10]=c; return o; };
+  const rotZ = a => { const o=I(),c=Math.cos(a),s=Math.sin(a); o[0]=c;o[1]=s;o[4]=-s;o[5]=c; return o; };
+
+  // Planets: orbit radius, size, speed, phase, color (muted premium), ring?
+  const PLANETS = [
+    { r: 2.1, s: .16, v: .90, ph: .6, c: [.72,.62,.48] },
+    { r: 3.0, s: .26, v: .66, ph: 2.4, c: [.85,.68,.42] },
+    { r: 4.0, s: .28, v: .50, ph: 4.4, c: [.42,.58,.72] },
+    { r: 5.0, s: .21, v: .40, ph: 1.2, c: [.78,.48,.34] },
+    { r: 6.6, s: .62, v: .22, ph: 5.5, c: [.82,.68,.50] },
+    { r: 8.4, s: .52, v: .16, ph: 3.1, c: [.80,.70,.52], ring: true },
   ];
 
+  let mx = 0, my = 0, raf = null, visible = true, t0 = performance.now();
+  addEventListener('pointermove', e => {
+    mx = e.clientX / innerWidth - .5; my = e.clientY / innerHeight - .5;
+  }, { passive: true });
+
   function resize() {
-    const hero = canvas.parentElement;
-    const small = hero.clientWidth < 768;
-    const dpr = Math.min(window.devicePixelRatio || 1, small ? 1.5 : 2);
-    w = canvas.clientWidth || hero.clientWidth; h = canvas.clientHeight || Math.round(w * 0.625);
-    canvas.width = w * dpr; canvas.height = h * dpr;
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    const count = small ? 70 : 150;
-    stars = Array.from({ length: count }, () => ({
-      x: Math.random() * w, y: Math.random() * h,
-      r: Math.random() * 1.4 + 0.3,
-      tw: Math.random() * Math.PI * 2,
-    }));
+    const dpr = Math.min(devicePixelRatio || 1, innerWidth < 768 ? 1.5 : 2);
+    const w = canvas.clientWidth, h = canvas.clientHeight;
+    if (canvas.width !== w * dpr) { canvas.width = w * dpr; canvas.height = h * dpr; }
+    gl.viewport(0, 0, canvas.width, canvas.height);
   }
 
   function draw(now) {
-    ctx.clearRect(0, 0, w, h);
+    resize();
+    const t = reduced ? 14 : (now - t0) / 1000;
+    const asp = canvas.width / canvas.height;
+    const cam = [mx * 2.4, 6.4 - my * 1.6, 13.5];
+    const view = mul(trans(-cam[0], -cam[1], -cam[2]), rotX(-.42 + my * .08));
+    const vp = mul(persp(.78, asp, .1, 80), view);
+    gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+    gl.enable(gl.DEPTH_TEST); gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
 
-    // --- stars ---
-    for (const s of stars) {
-      const a = 0.35 + 0.4 * Math.abs(Math.sin(now / 1400 + s.tw));
-      ctx.fillStyle = `rgba(255,240,190,${a.toFixed(3)})`;
-      ctx.beginPath(); ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2); ctx.fill();
+    // stars + orbits (line program)
+    gl.useProgram(P2);
+    const p2 = gl.getAttribLocation(P2, 'p');
+    gl.enableVertexAttribArray(p2);
+    gl.bindBuffer(gl.ARRAY_BUFFER, stars.vb);
+    gl.vertexAttribPointer(p2, 3, gl.FLOAT, false, 0, 0);
+    gl.uniformMatrix4fv(loc(P2,'mvp'), false, vp);
+    gl.uniform4f(loc(P2,'col'), .92, .86, .68, .75);
+    gl.drawArrays(gl.POINTS, 0, stars.count);
+    gl.bindBuffer(gl.ARRAY_BUFFER, orbit.vb);
+    gl.vertexAttribPointer(p2, 3, gl.FLOAT, false, 0, 0);
+    gl.uniform4f(loc(P2,'col'), .85, .71, .36, .28);
+    for (const pl of PLANETS) {
+      gl.uniformMatrix4fv(loc(P2,'mvp'), false, mul(vp, scal(pl.r)));
+      gl.drawArrays(gl.LINE_STRIP, 0, orbit.count);
     }
+    gl.disableVertexAttribArray(p2);
 
-    // --- disc geometry (parallax tilt from mouse) ---
-    const cx = w / 2 + (mouseX - 0.5) * 26;
-    const cy = h * 0.56 + (mouseY - 0.5) * 16;
-    const rx = Math.min(w * 0.46, 620);
-    const tilt = 0.36 + (mouseY - 0.5) * 0.05;   // vertical squash = 3D tilt
-    const ry = rx * tilt;
-    const thick = Math.max(10, rx * 0.045);       // disc edge thickness
+    // lit spheres
+    gl.useProgram(P);
+    const pp = gl.getAttribLocation(P, 'p'), nn = gl.getAttribLocation(P, 'n');
+    gl.enableVertexAttribArray(pp); gl.enableVertexAttribArray(nn);
+    gl.uniform3f(loc(P,'cam'), cam[0], cam[1], cam[2]);
+    const drawSphere = (model, col, glow) => {
+      gl.bindBuffer(gl.ARRAY_BUFFER, sph.vb);
+      gl.vertexAttribPointer(pp, 3, gl.FLOAT, false, 0, 0);
+      gl.vertexAttribPointer(nn, 3, gl.FLOAT, false, 0, 0);
+      gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, sph.ib);
+      gl.uniformMatrix4fv(loc(P,'model'), false, model);
+      gl.uniformMatrix4fv(loc(P,'mvp'), false, mul(vp, model));
+      gl.uniform3f(loc(P,'col'), col[0], col[1], col[2]);
+      gl.uniform1f(loc(P,'glow'), glow);
+      gl.drawElements(gl.TRIANGLES, sph.count, gl.UNSIGNED_SHORT, 0);
+    };
+    // sun with soft corona layers
+    drawSphere(scal(1.28), [.98,.72,.28], .55);
+    gl.depthMask(false);
+    drawSphere(scal(1.55), [.85,.58,.18], .18);
+    drawSphere(scal(1.95), [.70,.45,.12], .06);
+    gl.depthMask(true);
 
-    const proj = (a, r) => [cx + Math.cos(a) * r * rx, cy + Math.sin(a) * r * ry];
-
-    // outer glow
-    const glow = ctx.createRadialGradient(cx, cy, rx * 0.2, cx, cy, rx * 1.45);
-    glow.addColorStop(0, 'rgba(255,200,0,0.20)');
-    glow.addColorStop(0.6, 'rgba(255,180,0,0.07)');
-    glow.addColorStop(1, 'rgba(255,180,0,0)');
-    ctx.fillStyle = glow;
-    ctx.fillRect(cx - rx * 1.5, cy - rx * 1.5, rx * 3, rx * 3);
-
-    // --- extruded side edge (thickness) ---
-    ctx.beginPath();
-    ctx.ellipse(cx, cy + thick, rx, ry, 0, 0, Math.PI);        // bottom arc
-    ctx.ellipse(cx, cy, rx, ry, 0, Math.PI, 0, true);          // top arc back
-    ctx.closePath();
-    const sideGrad = ctx.createLinearGradient(0, cy, 0, cy + thick + ry);
-    sideGrad.addColorStop(0, '#3a2f05');
-    sideGrad.addColorStop(1, '#0d0a02');
-    ctx.fillStyle = sideGrad;
-    ctx.fill();
-
-    // --- ocean disc ---
-    ctx.beginPath();
-    ctx.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2);
-    const ocean = ctx.createRadialGradient(cx - rx * 0.25, cy - ry * 0.5, rx * 0.1, cx, cy, rx);
-    ocean.addColorStop(0, '#1c2436');
-    ocean.addColorStop(0.55, '#101623');
-    ocean.addColorStop(1, '#070b14');
-    ctx.fillStyle = ocean;
-    ctx.fill();
-
-    // clip to disc for surface details
-    ctx.save();
-    ctx.beginPath();
-    ctx.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2);
-    ctx.clip();
-
-    // latitude rings
-    ctx.strokeStyle = 'rgba(255,212,0,0.13)';
-    ctx.lineWidth = 1;
-    for (const r of [0.25, 0.45, 0.65, 0.85]) {
-      ctx.beginPath(); ctx.ellipse(cx, cy, rx * r, ry * r, 0, 0, Math.PI * 2); ctx.stroke();
+    for (const pl of PLANETS) {
+      const a = pl.ph + t * pl.v * .32;
+      const x = Math.cos(a) * pl.r, z = Math.sin(a) * pl.r;
+      const model = mul(trans(x, 0, z), mul(rotY(t * .6 + pl.ph), scal(pl.s)));
+      drawSphere(model, pl.c, 0);
+      if (pl.ring) {
+        const rm = mul(trans(x, 0, z), mul(rotZ(.42), mul(rotX(.18), scal(pl.s))));
+        gl.bindBuffer(gl.ARRAY_BUFFER, satRing.vb);
+        gl.vertexAttribPointer(pp, 3, gl.FLOAT, false, 0, 0);
+        gl.vertexAttribPointer(nn, 3, gl.FLOAT, false, 0, 0);
+        gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, satRing.ib);
+        gl.uniformMatrix4fv(loc(P,'model'), false, rm);
+        gl.uniformMatrix4fv(loc(P,'mvp'), false, mul(vp, rm));
+        gl.uniform3f(loc(P,'col'), .82, .72, .52);
+        gl.uniform1f(loc(P,'glow'), .12);
+        gl.disable(gl.CULL_FACE);
+        gl.drawElements(gl.TRIANGLES, satRing.count, gl.UNSIGNED_SHORT, 0);
+      }
     }
-    // rotating longitude spokes
-    ctx.strokeStyle = 'rgba(255,212,0,0.08)';
-    for (let i = 0; i < 12; i++) {
-      const a = angle + (i * Math.PI) / 6;
-      const [x, y] = proj(a, 1);
-      ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(x, y); ctx.stroke();
-    }
-
-    // continents (gold landmasses rotating with the disc)
-    for (const [deg, r, size] of CONTINENTS) {
-      const a = (deg * Math.PI) / 180 + angle;
-      const [x, y] = proj(a, r);
-      const depth = 0.55 + 0.45 * Math.sin(a);          // nearer = bigger/brighter
-      const rad = size * rx * (0.75 + depth * 0.35);
-      const g = ctx.createRadialGradient(x - rad * 0.3, y - rad * 0.4, rad * 0.1, x, y, rad);
-      g.addColorStop(0, `rgba(255,226,92,${0.95 * depth + 0.2})`);
-      g.addColorStop(0.7, `rgba(255,190,0,${0.85 * depth + 0.15})`);
-      g.addColorStop(1, 'rgba(184,134,0,0)');
-      ctx.fillStyle = g;
-      ctx.beginPath();
-      ctx.ellipse(x, y, rad, rad * (0.45 + depth * 0.3), a, 0, Math.PI * 2);
-      ctx.fill();
-    }
-
-    // center pole glow
-    const pole = ctx.createRadialGradient(cx, cy, 0, cx, cy, rx * 0.16);
-    pole.addColorStop(0, 'rgba(255,240,180,0.9)');
-    pole.addColorStop(1, 'rgba(255,212,0,0)');
-    ctx.fillStyle = pole;
-    ctx.beginPath(); ctx.ellipse(cx, cy, rx * 0.16, ry * 0.16 + 6, 0, 0, Math.PI * 2); ctx.fill();
-    ctx.restore();
-
-    // --- ice-wall rim ---
-    ctx.beginPath();
-    ctx.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2);
-    ctx.strokeStyle = 'rgba(255,240,200,0.95)';
-    ctx.lineWidth = Math.max(3, rx * 0.012);
-    ctx.shadowColor = 'rgba(255,212,0,0.85)';
-    ctx.shadowBlur = 22;
-    ctx.stroke();
-    ctx.shadowBlur = 0;
-    ctx.beginPath();
-    ctx.ellipse(cx, cy, rx * 0.965, ry * 0.965, 0, 0, Math.PI * 2);
-    ctx.strokeStyle = 'rgba(255,212,0,0.45)';
-    ctx.lineWidth = 1.5;
-    ctx.stroke();
-
-    // --- orbit ring + satellites ---
-    ctx.beginPath();
-    ctx.ellipse(cx, cy, rx * 1.18, ry * 1.18 + rx * 0.05, -0.06, 0, Math.PI * 2);
-    ctx.strokeStyle = 'rgba(255,212,0,0.28)';
-    ctx.lineWidth = 1.2;
-    ctx.setLineDash([5, 9]);
-    ctx.stroke();
-    ctx.setLineDash([]);
-    for (let i = 0; i < 3; i++) {
-      const a = -angle * 1.7 + (i * Math.PI * 2) / 3;
-      const x = cx + Math.cos(a) * rx * 1.18;
-      const y = cy + Math.sin(a) * (ry * 1.18 + rx * 0.05) - Math.cos(a) * rx * 0.07;
-      const front = Math.sin(a) > 0;
-      ctx.fillStyle = front ? '#ffd400' : 'rgba(255,212,0,0.35)';
-      ctx.shadowColor = 'rgba(255,212,0,0.9)';
-      ctx.shadowBlur = front ? 14 : 0;
-      ctx.beginPath(); ctx.arc(x, y, front ? 4 : 2.6, 0, Math.PI * 2); ctx.fill();
-      ctx.shadowBlur = 0;
-    }
+    gl.disableVertexAttribArray(pp); gl.disableVertexAttribArray(nn);
   }
 
-  function frame(now) {
-    angle += 0.0016; // slow majestic rotation
-    draw(now || 0);
-    raf = requestAnimationFrame(frame);
-  }
-
-  window.addEventListener('resize', () => { resize(); if (reduced) draw(0); });
-  window.addEventListener('pointermove', e => {
-    mouseX = e.clientX / window.innerWidth;
-    mouseY = e.clientY / window.innerHeight;
-  }, { passive: true });
+  function frame(now) { draw(now); raf = requestAnimationFrame(frame); }
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) { cancelAnimationFrame(raf); raf = null; }
     else if (!raf && !reduced && visible) raf = requestAnimationFrame(frame);
   });
-  if ('IntersectionObserver' in window) {
-    new IntersectionObserver(es => {
-      visible = es[0].isIntersecting;
-      if (!visible && raf) { cancelAnimationFrame(raf); raf = null; }
-      else if (visible && !raf && !reduced && !document.hidden) raf = requestAnimationFrame(frame);
-    }).observe(canvas);
-  }
-
-  resize();
-  if (reduced) draw(0);
-  else raf = requestAnimationFrame(frame);
+  if ('IntersectionObserver' in window) new IntersectionObserver(es => {
+    visible = es[0].isIntersecting;
+    if (!visible && raf) { cancelAnimationFrame(raf); raf = null; }
+    else if (visible && !raf && !reduced && !document.hidden) raf = requestAnimationFrame(frame);
+  }).observe(canvas);
+  addEventListener('resize', () => { if (reduced) draw(0); }, { passive: true });
+  if (reduced) draw(0); else raf = requestAnimationFrame(frame);
 })();

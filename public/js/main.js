@@ -53,6 +53,16 @@
 
   // Lead form
   let formDirty = false;
+  // Practical project planner (replaces decorative canvas)
+  const plans={website:['سایت + فرم درخواست','مشاوره رایگان'],automation:['ثبت و اولویت‌بندی خودکار','بررسی فرآیند فعلی'],training:['مسیر عملی + پروژه واقعی','تعیین سطح و هدف']};
+  document.querySelectorAll('[data-plan]').forEach(btn=>btn.addEventListener('click',()=>{
+    document.querySelectorAll('[data-plan]').forEach(b=>{b.classList.toggle('active',b===btn);b.setAttribute('aria-pressed',String(b===btn))});
+    const [out,step]=plans[btn.dataset.plan];
+    document.getElementById('planOutput').textContent=out;
+    document.getElementById('planStep').textContent=step;
+    serviceSelect.value=btn.dataset.plan; formDirty=true;
+  }));
+
   const form = document.getElementById('leadForm');
   const msg = document.getElementById('formMsg');
   const btn = document.getElementById('submitBtn');

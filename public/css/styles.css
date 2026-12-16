@@ -277,3 +277,39 @@ summary:hover::after{color:#fff}
   .spinner{animation-duration:1.6s}
   .loading-state{animation:none}
 }
+
+/* v9: softer premium, practical planner, quality 3D solar system */
+:root{--bg:#121110;--bg2:#171512;--surface:#1b1915;--yellow:#d9b45b;--yellow2:#c7a24d;--on-y:#1a160d;--text:#f2efe6;--muted:#b7b0a1;--border:#2e2a23}
+body{-webkit-tap-highlight-color:rgba(217,180,91,.25)}
+::selection{background:#d9b45b;color:#1a160d}
+.btn{border-radius:10px;border-width:1px}
+.btn-gold{box-shadow:0 8px 24px rgba(217,180,91,.16)}
+.btn-gold:hover{box-shadow:0 12px 28px rgba(217,180,91,.22)}
+.btn-dark{background:#1a160d;color:#e8cf8f;border-color:#1a160d;box-shadow:none}
+.navbar{background:rgba(18,17,16,.96);border-bottom:1px solid var(--border);backdrop-filter:blur(10px)}
+.logo-mark{border-radius:9px}
+.hero-panel{background:linear-gradient(160deg,#1a1813,#121110);border-inline-start:1px solid var(--border);border-radius:0}
+#heroCanvas{aspect-ratio:16/9;border:1px solid var(--border);border-radius:14px;background:radial-gradient(circle at 50% 45%,#211d14,#0d0c0a 70%)}
+.panel-intro{color:var(--muted);font-size:14px}
+.planner{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.plan-btn{min-height:48px;border-radius:10px;border:1px solid var(--border);background:#1b1915;color:var(--muted);font-weight:800;cursor:pointer;transition:background-color .16s ease,color .16s ease,border-color .16s ease}
+.plan-btn:hover{color:var(--text);border-color:#57503f}
+.plan-btn.active{background:rgba(217,180,91,.14);color:#e8cf8f;border-color:#8a7440}
+.console{background:#151310;border-radius:12px}
+.marquee{background:#d9b45b;border-block:0}
+.row-hot{background:#1c1912}
+.row-cta{border-width:1px;border-radius:10px}
+.about-giant{-webkit-text-stroke-color:#2b261a}
+.steps span{border-radius:10px}
+.promise article,.lead-form{border-radius:14px}
+.contact{background:linear-gradient(160deg,#1d1a13,#121110);color:var(--text)}
+.contact .sec-no.dark{-webkit-text-stroke-color:var(--yellow)}
+.contact-points li::before{color:var(--yellow)}
+.lead-form{background:#171512;box-shadow:0 24px 60px rgba(0,0,0,.35);border:1px solid var(--border)}
+input,select,textarea{background:#201d17;border:1px solid #38332a;border-radius:10px}
+input:focus,select:focus,textarea:focus{box-shadow:0 0 0 3px rgba(217,180,91,.18)}
+.footer{background:#0f0e0d}
+.sticky-cta{border:0;border-radius:12px;box-shadow:0 16px 36px rgba(0,0,0,.45)}
+.score-badge{background:rgba(217,180,91,.12);border-color:rgba(217,180,91,.35)}
+.lead-ai{background:rgba(217,180,91,.08);border-color:rgba(217,180,91,.22);color:#e8d9ae}
+@media(max-width:768px){.nav-links{background:#14120f;border-bottom:1px solid var(--border)}}
