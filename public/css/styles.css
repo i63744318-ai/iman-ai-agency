@@ -163,6 +163,8 @@ textarea{resize:vertical;min-height:112px}
 .footer nav a:hover{color:var(--yellow)}
 .footer p{color:var(--muted);width:100%;text-align:center}
 .sticky-cta{display:none}
+.sticky-cta.hidden{opacity:0;pointer-events:none;transform:translateY(12px)}
+.sticky-cta{transition:opacity .2s ease,transform .2s ease}
 .gold{color:var(--yellow)}
 
 /* Admin (kept) */

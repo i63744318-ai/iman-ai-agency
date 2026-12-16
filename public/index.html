@@ -12,7 +12,12 @@
 <meta property="og:title" content="IMAN | کسب‌وکارت رو با هوش مصنوعی جلو بنداز">
 <meta property="og:description" content="وب‌سایت، اتومیشن و آموزش هوش مصنوعی؛ هر سه زیر یک سقف. مشاوره اول رایگان.">
 <meta property="og:url" content="https://iman-ai-agency.netlify.app/">
-<meta name="twitter:card" content="summary">
+<meta name="twitter:card" content="summary_large_image">
+<meta property="og:image" content="https://iman-ai-agency.netlify.app/og.png">
+<meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="IMAN AI Agency — وب‌سایت، اتومیشن، آموزش هوش مصنوعی">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="apple-touch-icon" href="/icon-180.png">
 <script type="application/ld+json">{"@context":"https://schema.org","@type":"ProfessionalService","name":"IMAN AI Agency","url":"https://iman-ai-agency.netlify.app/","description":"ساخت وب‌سایت، اتومیشن و آموزش هوش مصنوعی","areaServed":"IR","makesOffer":[{"@type":"Offer","itemOffered":{"@type":"Service","name":"ساخت وب‌سایت"}},{"@type":"Offer","itemOffered":{"@type":"Service","name":"ساخت اتومیشن"}},{"@type":"Offer","itemOffered":{"@type":"Service","name":"آموزش هوش مصنوعی"}}]}</script>
 <meta name="theme-color" content="#050505">
 <meta name="color-scheme" content="dark">
@@ -20,10 +25,11 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;500;700;800;900&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="/css/styles.css?v=4">
+<link rel="stylesheet" href="/css/styles.css?v=5">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"FAQPage","mainEntity":[{"@type":"Question","name":"مشاوره اول واقعاً رایگانه؟","acceptedAnswer":{"@type":"Answer","text":"بله. اول نیازت رو می‌شنویم و مسیر رو مشخص می‌کنیم؛ ادامه دادن با خودته."}},{"@type":"Question","name":"سایت روی موبایل هم درست کار می‌کنه؟","acceptedAnswer":{"@type":"Answer","text":"بله؛ طراحی واکنش‌گراست و برای موبایل، تبلت و کامپیوتر ساخته می‌شه."}},{"@type":"Question","name":"آموزش برای چه سطحیه؟","acceptedAnswer":{"@type":"Answer","text":"از صفر تا کاربردی و پروژه‌محور؛ مسیر بر اساس هدف خودت یا تیمت چیده می‌شه."}}]}</script>
 </head>
 <body>
-<a class="skip-link" href="#contact">پرش به فرم شروع پروژه</a>
+<a class="skip-link" href="#main">پرش به محتوای اصلی</a>
 
 <header class="navbar" id="navbar">
   <div class="nav-inner">
@@ -44,7 +50,7 @@
   </div>
 </header>
 
-<main id="top">
+<main id="main" tabindex="-1">
 <!-- HERO: editorial split, giant type + yellow console panel -->
 <section class="hero">
   <div class="hero-type">
@@ -57,7 +63,7 @@
     </div>
   </div>
   <div class="hero-panel" aria-hidden="true">
-    <div class="panel-head"><span translate="no">IMAN / LIVE</span><span class="live-dot"></span></div>
+    <div class="panel-head"><span translate="no">IMAN / نمونه زنده</span><span class="live-dot"></span></div>
     <canvas id="heroCanvas"></canvas>
     <div class="console">
       <p><span>درخواست جدید</span><b>تحلیل شد</b></p>
@@ -161,7 +167,7 @@
       <div class="field-row">
         <div class="field">
           <label for="f-phone">شماره موبایل *</label>
-          <input id="f-phone" aria-describedby="err-phone" name="phone" type="tel" autocomplete="tel" inputmode="tel" dir="ltr" placeholder="0912…" spellcheck="false" maxlength="20" required>
+          <input id="f-phone" aria-describedby="err-phone" name="phone" type="tel" autocomplete="tel" inputmode="tel" dir="ltr" placeholder="0912 345 6789…" spellcheck="false" maxlength="20" required>
           <small class="err" id="err-phone" data-err="phone"></small>
         </div>
         <div class="field">
@@ -182,7 +188,7 @@
       </div>
       <div class="field">
         <label for="f-desc">توضیح پروژه *</label>
-        <textarea id="f-desc" aria-describedby="err-description" name="description" rows="4" maxlength="2000" placeholder="مثلاً: برای فروشگاهم یه وب‌سایت می‌خوام که سفارش‌ها رو خودکار به تلگرامم بفرسته…"></textarea>
+        <textarea id="f-desc" required minlength="10" aria-describedby="err-description" name="description" rows="4" maxlength="2000" placeholder="مثلاً: برای فروشگاهم یه وب‌سایت می‌خوام که سفارش‌ها رو خودکار به تلگرامم بفرسته…"></textarea>
         <small class="err" id="err-description" data-err="description"></small>
       </div>
       <input type="text" name="website" class="hp" tabindex="-1" autocomplete="off" aria-hidden="true">
@@ -205,7 +211,7 @@
 </footer>
 
 <a href="#contact" class="sticky-cta">مشاوره رایگان ←</a>
-<script src="/js/background.js" defer></script>
-<script src="/js/main.js" defer></script>
+<script src="/js/background.js?v=5" defer></script>
+<script src="/js/main.js?v=5" defer></script>
 </body>
 </html>
