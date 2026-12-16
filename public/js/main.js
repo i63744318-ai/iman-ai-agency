@@ -22,8 +22,16 @@
       navLinks.classList.remove('open');
       burger.classList.remove('open');
       burger.setAttribute('aria-expanded', 'false');
+      burger.setAttribute('aria-label', 'باز کردن منو');
     }
   });
+  window.addEventListener('resize', () => {
+    if (window.innerWidth > 768 && navLinks.classList.contains('open')) {
+      navLinks.classList.remove('open'); burger.classList.remove('open');
+      burger.setAttribute('aria-expanded', 'false');
+      burger.setAttribute('aria-label', 'باز کردن منو');
+    }
+  }, { passive: true });
 
   // Service cards pre-select the form service
   const serviceSelect = document.getElementById('f-service');
@@ -48,8 +56,28 @@
     if (first) document.getElementById(fieldOf[first]).focus();
   }
 
+  form.querySelectorAll('input,select,textarea').forEach(el => {
+    el.addEventListener('input', () => {
+      el.removeAttribute('aria-invalid');
+      const key = Object.keys(fieldOf).find(k => fieldOf[k] === el.id);
+      const err = key && form.querySelector(`[data-err="${key}"]`);
+      if (err) err.textContent = '';
+    });
+  });
+
+  function validate(payload) {
+    const errors = {};
+    if (String(payload.name || '').trim().length < 2) errors.name = 'نامت رو کامل بنویس.';
+    if (!/^\+?\d{10,15}$/.test(String(payload.phone || '').replace(/[\s()-]/g, ''))) errors.phone = 'شماره موبایل معتبر نیست؛ مثل 09123456789.';
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(String(payload.email || '').trim())) errors.email = 'ایمیل معتبر نیست؛ مثل you@mail.com.';
+    if (!payload.service) errors.service = 'نوع خدمت رو انتخاب کن.';
+    if (String(payload.description || '').trim().length < 10) errors.description = 'توضیح پروژه رو کمی کامل‌تر بنویس (حداقل ۱۰ حرف).';
+    return errors;
+  }
+
   form.addEventListener('submit', async e => {
     e.preventDefault();
+    if (btn.disabled) return;
     showErrors({});
     msg.textContent = ''; msg.className = 'form-msg';
     btn.disabled = true; btn.textContent = 'در حال ارسال…';
@@ -57,6 +85,14 @@
     const payload = Object.fromEntries(new FormData(form).entries());
     // Persian/Arabic digits -> ASCII so Iranian mobile numbers validate
     payload.phone = String(payload.phone || '').replace(/[۰-۹]/g, d => '۰۱۲۳۴۵۶۷۸۹'.indexOf(d)).replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d));
+    const localErrors = validate(payload);
+    if (Object.keys(localErrors).length) {
+      showErrors(localErrors);
+      msg.textContent = 'چند مورد رو اصلاح کن تا درخواستت ارسال بشه.';
+      msg.classList.add('bad');
+      btn.disabled = false; btn.textContent = 'ارسال درخواست ←';
+      return;
+    }
     try {
       const res = await fetch('/api/leads', {
         method: 'POST',
@@ -66,7 +102,7 @@
       const data = await res.json().catch(() => ({}));
       if (res.ok && data.ok) {
         form.reset();
-        msg.textContent = 'درخواستت ثبت شد؛ به‌زودی باهات تماس می‌گیریم.';
+        msg.textContent = 'درخواستت ثبت شد. قدم بعدی: بررسی و تماس برای مشاوره رایگان.';
         msg.classList.add('ok');
       } else if (data.errors) {
         showErrors(data.errors);

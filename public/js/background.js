@@ -10,7 +10,7 @@
   const ctx = canvas.getContext('2d');
   const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-  let w = 0, h = 0, stars = [], raf = null;
+  let w = 0, h = 0, stars = [], raf = null, visible = true;
   let angle = 0;                 // disc rotation
   let mouseX = 0.5, mouseY = 0.5;
 
@@ -31,7 +31,7 @@
     const hero = canvas.parentElement;
     const small = hero.clientWidth < 768;
     const dpr = Math.min(window.devicePixelRatio || 1, small ? 1.5 : 2);
-    w = hero.clientWidth; h = hero.clientHeight;
+    w = canvas.clientWidth || hero.clientWidth; h = canvas.clientHeight || Math.round(w * 0.625);
     canvas.width = w * dpr; canvas.height = h * dpr;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     const count = small ? 70 : 150;
@@ -184,8 +184,15 @@
   }, { passive: true });
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) { cancelAnimationFrame(raf); raf = null; }
-    else if (!raf && !reduced) raf = requestAnimationFrame(frame);
+    else if (!raf && !reduced && visible) raf = requestAnimationFrame(frame);
   });
+  if ('IntersectionObserver' in window) {
+    new IntersectionObserver(es => {
+      visible = es[0].isIntersecting;
+      if (!visible && raf) { cancelAnimationFrame(raf); raf = null; }
+      else if (visible && !raf && !reduced && !document.hidden) raf = requestAnimationFrame(frame);
+    }).observe(canvas);
+  }
 
   resize();
   if (reduced) draw(0);
