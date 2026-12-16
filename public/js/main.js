@@ -9,6 +9,7 @@
     const open = navLinks.classList.toggle('open');
     burger.classList.toggle('open', open);
     burger.setAttribute('aria-expanded', String(open));
+    burger.setAttribute('aria-label', open ? 'بستن منو' : 'باز کردن منو');
   });
   navLinks.addEventListener('click', e => {
     if (e.target.tagName === 'A') {
@@ -29,10 +30,16 @@
   const msg = document.getElementById('formMsg');
   const btn = document.getElementById('submitBtn');
 
+  const fieldOf = { name: 'f-name', phone: 'f-phone', email: 'f-email', service: 'f-service', description: 'f-desc' };
   function showErrors(errors) {
     form.querySelectorAll('.err').forEach(el => {
-      el.textContent = errors[el.dataset.err] || '';
+      const text = errors[el.dataset.err] || '';
+      el.textContent = text;
+      const input = document.getElementById(fieldOf[el.dataset.err]);
+      if (input) input.setAttribute('aria-invalid', text ? 'true' : 'false');
     });
+    const first = Object.keys(errors).find(k => errors[k] && fieldOf[k]);
+    if (first) document.getElementById(fieldOf[first]).focus();
   }
 
   form.addEventListener('submit', async e => {
@@ -51,7 +58,7 @@
       const data = await res.json().catch(() => ({}));
       if (res.ok && data.ok) {
         form.reset();
-        msg.textContent = '✅ درخواستت ثبت شد! به‌زودی باهات تماس می‌گیریم.';
+        msg.textContent = 'درخواستت ثبت شد؛ به‌زودی باهات تماس می‌گیریم.';
         msg.classList.add('ok');
       } else if (data.errors) {
         showErrors(data.errors);
@@ -69,8 +76,3 @@
     }
   });
 })();
-// Reveal on scroll (framer-motion principle, native + reduced-motion safe)
-(function(){const els=document.querySelectorAll('.reveal');
- if(!('IntersectionObserver' in window)||matchMedia('(prefers-reduced-motion: reduce)').matches){els.forEach(e=>e.classList.add('in'));return;}
- const io=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){e.target.classList.add('in');io.unobserve(e.target);}}),{threshold:.12});
- els.forEach(e=>io.observe(e));})();
