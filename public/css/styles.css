@@ -244,3 +244,36 @@ select{color-scheme:dark}
 .section,.about,.faq-sec{content-visibility:auto;contain-intrinsic-size:auto 720px}
 @media (max-width:1024px){.steps,.promise{grid-template-columns:repeat(2,minmax(0,1fr))}.steps li:nth-child(2){border-inline-end:0}.steps li:nth-child(-n+2){border-bottom:2px solid var(--border)}}
 @media (max-width:640px){.steps,.promise{grid-template-columns:minmax(0,1fr)}.steps li{border-inline-end:0;border-bottom:2px solid var(--border)}.steps li:last-child{border-bottom:0}.hero-proof{display:grid;gap:6px}.contact-points{gap:10px}}
+
+/* v7: Web Design Guidelines audit fixes */
+.contact :focus-visible,.btn-gold:focus-visible,.sticky-cta:focus-visible,.skip-link:focus-visible,.marquee-pause:focus-visible{outline:3px solid #050505;outline-offset:3px}
+.lead-form :focus-visible{outline-color:var(--yellow)}
+.logo:hover .logo-text{color:var(--yellow)}
+.logo:hover .logo-mark{background:var(--yellow2)}
+.burger:hover span{background:#fff}
+summary:hover{color:var(--yellow)}
+summary:hover::after{color:#fff}
+.sticky-cta:hover{background:var(--yellow2)}
+.marquee{position:relative}
+.marquee-track{padding-inline-end:96px}
+.marquee.paused .marquee-track{animation-play-state:paused}
+.marquee-pause{position:absolute;inset-inline-end:12px;top:50%;transform:translateY(-50%);min-height:36px;padding:6px 14px;border:2px solid #050505;background:#050505;color:var(--yellow);font-weight:900;cursor:pointer;transition:background-color .16s ease,color .16s ease}
+.marquee-pause:hover{background:var(--yellow);color:#050505}
+.spinner{width:20px;height:20px;flex:none;border:3px solid currentColor;border-top-color:transparent;border-radius:50%;animation:spin .7s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.admin-title{font-size:1.55rem;font-weight:900;line-height:1.4}
+.admin-field{text-align:right}
+.admin-hint{color:var(--muted)}
+.admin-note{color:var(--muted);margin-bottom:12px}
+.admin-status{text-align:right;min-height:1.6em;margin-bottom:12px}
+.lead-item{content-visibility:auto;contain-intrinsic-size:auto 230px;min-width:0}
+.lead-name,.lead-meta,.lead-meta span,.lead-meta a,.lead-desc,.lead-ai{overflow-wrap:anywhere;min-width:0}
+.lead-meta a{display:inline-block;max-width:100%}
+.loading-state{animation:pulse 1.4s ease-in-out infinite}
+@media (max-width:768px){
+  .nav-links{max-height:calc(100dvh - var(--nav));overflow-y:auto;overscroll-behavior:contain}
+}
+@media (prefers-reduced-motion:reduce){
+  .spinner{animation-duration:1.6s}
+  .loading-state{animation:none}
+}

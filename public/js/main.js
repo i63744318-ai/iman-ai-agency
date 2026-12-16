@@ -1,6 +1,6 @@
 'use strict';
 (function () {
-  document.getElementById('year').textContent = new Date().getFullYear();
+  document.getElementById('year').textContent = new Intl.DateTimeFormat('fa-IR', { year: 'numeric' }).format(new Date());
 
   // Mobile menu
   const burger = document.getElementById('burger');
@@ -33,13 +33,26 @@
     }
   }, { passive: true });
 
+  // Marquee pause control (autoplay motion > 5s)
+  const marquee = document.querySelector('.marquee');
+  const marqueePause = document.getElementById('marqueePause');
+  if (marquee && marqueePause) {
+    marqueePause.addEventListener('click', () => {
+      const paused = marquee.classList.toggle('paused');
+      marqueePause.setAttribute('aria-pressed', String(paused));
+      marqueePause.setAttribute('aria-label', paused ? 'ادامه حرکت نوار' : 'توقف حرکت نوار');
+      marqueePause.textContent = paused ? 'ادامه' : 'توقف';
+    });
+  }
+
   // Service cards pre-select the form service
   const serviceSelect = document.getElementById('f-service');
   document.querySelectorAll('[data-service]').forEach(link => {
-    link.addEventListener('click', () => { serviceSelect.value = link.dataset.service; });
+    link.addEventListener('click', () => { serviceSelect.value = link.dataset.service; formDirty = true; });
   });
 
   // Lead form
+  let formDirty = false;
   const form = document.getElementById('leadForm');
   const msg = document.getElementById('formMsg');
   const btn = document.getElementById('submitBtn');
@@ -56,8 +69,13 @@
     if (first) document.getElementById(fieldOf[first]).focus();
   }
 
+  window.addEventListener('beforeunload', e => {
+    if (!formDirty) return;
+    e.preventDefault();
+    e.returnValue = '';
+  });
   form.querySelectorAll('input,select,textarea').forEach(el => {
-    el.addEventListener('input', () => {
+    el.addEventListener('input', () => { formDirty = true;
       el.removeAttribute('aria-invalid');
       const key = Object.keys(fieldOf).find(k => fieldOf[k] === el.id);
       const err = key && form.querySelector(`[data-err="${key}"]`);
@@ -80,7 +98,7 @@
     if (btn.disabled) return;
     showErrors({});
     msg.textContent = ''; msg.className = 'form-msg';
-    btn.disabled = true; btn.textContent = 'در حال ارسال…';
+    btn.disabled = true; btn.setAttribute('aria-busy', 'true'); btn.innerHTML = '<span class="spinner" aria-hidden="true"></span><span class="btn-label">در حال ارسال…</span>';
 
     const payload = Object.fromEntries(new FormData(form).entries());
     // Persian/Arabic digits -> ASCII so Iranian mobile numbers validate
@@ -90,7 +108,7 @@
       showErrors(localErrors);
       msg.textContent = 'چند مورد رو اصلاح کن تا درخواستت ارسال بشه.';
       msg.classList.add('bad');
-      btn.disabled = false; btn.textContent = 'ارسال درخواست ←';
+      btn.disabled = false; btn.setAttribute('aria-busy', 'false'); btn.innerHTML = '<span class="btn-label">ارسال درخواست ←</span>';
       return;
     }
     try {
@@ -101,7 +119,7 @@
       });
       const data = await res.json().catch(() => ({}));
       if (res.ok && data.ok) {
-        form.reset();
+        form.reset(); formDirty = false;
         msg.textContent = 'درخواستت ثبت شد. قدم بعدی: بررسی و تماس برای مشاوره رایگان.';
         msg.classList.add('ok');
       } else if (data.errors) {
@@ -116,7 +134,7 @@
       msg.textContent = 'ارتباط با سرور برقرار نشد؛ اینترنتت رو چک کن و دوباره تلاش کن.';
       msg.classList.add('bad');
     } finally {
-      btn.disabled = false; btn.textContent = 'ارسال درخواست ←';
+      btn.disabled = false; btn.setAttribute('aria-busy', 'false'); btn.innerHTML = '<span class="btn-label">ارسال درخواست ←</span>';
     }
   });
   const sticky = document.querySelector('.sticky-cta');
