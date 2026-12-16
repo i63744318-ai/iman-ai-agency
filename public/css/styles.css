@@ -257,7 +257,7 @@ summary:hover::after{color:#fff}
 .marquee{position:relative}
 .marquee-track{padding-inline-end:96px}
 .marquee.paused .marquee-track{animation-play-state:paused}
-.marquee-pause{position:absolute;inset-inline-end:12px;top:50%;transform:translateY(-50%);min-height:36px;padding:6px 14px;border:2px solid #050505;background:#050505;color:var(--yellow);font-weight:900;cursor:pointer;transition:background-color .16s ease,color .16s ease}
+.marquee-pause{position:absolute;inset-inline-end:12px;top:50%;transform:translateY(-50%);min-height:44px;padding:8px 14px;border:2px solid #050505;background:#050505;color:var(--yellow);font-weight:900;cursor:pointer;transition:background-color .16s ease,color .16s ease}
 .marquee-pause:hover{background:var(--yellow);color:#050505}
 .spinner{width:20px;height:20px;flex:none;border:3px solid currentColor;border-top-color:transparent;border-radius:50%;animation:spin .7s linear infinite}
 @keyframes spin{to{transform:rotate(360deg)}}
