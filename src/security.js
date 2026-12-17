@@ -79,23 +79,34 @@ function checkAdminPassword(candidate) {
   return safeEqual(candidate, config.admin.password);
 }
 
-// --- Admin sessions (in-memory; restart = everyone logs in again) ---
-const sessions = new Map(); // token -> expiresAt
+// --- Admin sessions (stateless, HMAC-signed; works across serverless
+// instances where in-memory state is not shared). The signing key derives
+// from SESSION_SECRET, or the admin password/hash when unset. ---
 const SESSION_TTL = 8 * 60 * 60 * 1000;
 
+function sessionSecret() {
+  return process.env.SESSION_SECRET || config.admin.passwordHash || config.admin.password || '';
+}
+function sessionKey() {
+  return crypto.createHash('sha256').update(`iman-session:${sessionSecret()}`).digest();
+}
+function signSession(exp) {
+  return crypto.createHmac('sha256', sessionKey()).update(String(exp)).digest('hex');
+}
 function createSession() {
-  const token = crypto.randomBytes(32).toString('hex');
-  sessions.set(token, Date.now() + SESSION_TTL);
-  return token;
+  if (!sessionSecret()) return '';
+  const exp = Date.now() + SESSION_TTL;
+  return `${exp}.${signSession(exp)}`;
 }
 function isValidSession(token) {
-  if (!token) return false;
-  const exp = sessions.get(token);
-  if (!exp) return false;
-  if (Date.now() > exp) { sessions.delete(token); return false; }
-  return true;
+  if (!sessionSecret()) return false;
+  if (!token || typeof token !== 'string') return false;
+  const [expStr, sig] = token.split('.');
+  const exp = Number(expStr);
+  if (!exp || !sig || Date.now() > exp) return false;
+  return safeEqual(sig, signSession(exp));
 }
-function destroySession(token) { sessions.delete(token); }
+function destroySession() { /* stateless: logout clears the cookie */ }
 
 function parseCookies(req) {
   const out = {};
@@ -103,7 +114,7 @@ function parseCookies(req) {
   for (const part of raw.split(';')) {
     const eq = part.indexOf('=');
     if (eq === -1) continue;
-    out[part.slice(0, eq).trim()] = decodeURIComponent(part.slice(eq + 1).trim());
+    try { out[part.slice(0, eq).trim()] = decodeURIComponent(part.slice(eq + 1).trim()); } catch { /* malformed cookie: ignore */ }
   }
   return out;
 }

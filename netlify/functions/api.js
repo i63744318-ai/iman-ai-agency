@@ -2,7 +2,7 @@
 const L = require('./_lib');
 const parse = e => { try { return JSON.parse(e.body || '{}'); } catch { return null; } };
 
-exports.handler = async (event) => {
+const handle = async (event) => {
   const path = (event.path || '').replace(/^\/\.netlify\/functions\/api/, '').replace(/^\/api/, '') || '/';
   const method = event.httpMethod;
   const ip = L.clientIp(event);
@@ -70,3 +70,5 @@ exports.handler = async (event) => {
   if (path === '/health') return L.json(200, { ok: true, supabase: L.sbReady() });
   return L.json(404, { ok: false, error: 'پیدا نشد.' });
 };
+
+exports.handler = async (event) => { try { return await handle(event); } catch (e) { console.error('[api]', e && e.message); return L.json(500, { ok: false, error: 'خطای سرور؛ کمی بعد دوباره تلاش کن.' }); } };

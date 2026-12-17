@@ -14,10 +14,10 @@ function json(status, body, extra={}) { return { statusCode: status, headers: { 
 const buckets = new Map();
 function rateOk(key, max, windowMs) { const now=Date.now(); if(buckets.size>5000){for(const [k,v] of buckets){if(!v.length||now-v[v.length-1]>windowMs)buckets.delete(k);}} const a=(buckets.get(key)||[]).filter(t=>now-t<windowMs); if(a.length>=max){buckets.set(key,a);return false;} a.push(now); buckets.set(key,a); return true; }
 function clientIp(event){ const h=event.headers||{}; return (h['x-nf-client-connection-ip']||String(h['x-forwarded-for']||'').split(',')[0]||'unknown').trim(); }
-function validateLead(body={}) {
+function validateLead(body={}) { if(!body||typeof body!=='object'||Array.isArray(body)) body={}; for(const k of ['name','phone','email','service','description']) if(body[k]!=null&&typeof body[k]!=='string') body={...body,[k]:''};
   const name=String(body.name||'').trim().slice(0,80);
   const phone=String(body.phone||'').replace(/[۰-۹]/g,d=>'۰۱۲۳۴۵۶۷۸۹'.indexOf(d)).replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/[\s()-]/g,'').slice(0,20);
-  const email=String(body.email||'').trim().slice(0,120);
+  const email=String(body.email||'').trim().toLowerCase().slice(0,120);
   const service=String(body.service||'').trim();
   const description=String(body.description||'').trim().slice(0,2000);
   const errors={};
@@ -66,7 +66,7 @@ function makeSession(){ if(!secret()) return ''; const exp=Date.now()+1000*60*60
 function sessionOk(event){ if(!secret()) return false;
   const cookie=(event.headers&& (event.headers.cookie||event.headers.Cookie))||'';
   const m=cookie.match(/(?:^|;\s*)iman_admin=([^;]+)/); if(!m) return false;
-  const [p,s]=decodeURIComponent(m[1]).split('.'); if(!p||!s) return false;
+  let raw; try{ raw=decodeURIComponent(m[1]); }catch{ return false; } const [p,s]=raw.split('.'); if(!p||!s) return false;
   const a=Buffer.from(s), b=Buffer.from(sign(p));
   if(a.length!==b.length||!crypto.timingSafeEqual(a,b)) return false;
   try{ return JSON.parse(Buffer.from(p,'base64url').toString()).exp>Date.now(); }catch{ return false; }
