@@ -53,7 +53,7 @@ async function sb(path,opts={}){
   const key=supabaseKey();
   const r=await fetch(`${env('SUPABASE_URL').replace(/\/$/,'')}/rest/v1/${path}`,{...opts,headers:{apikey:key,Authorization:`Bearer ${key}`,'Content-Type':'application/json',...(opts.headers||{})},signal:AbortSignal.timeout(15000)});
   const text=await r.text(); let data=null; try{data=text?JSON.parse(text):null;}catch{}
-  if(!r.ok) throw new Error(`supabase ${r.status}`);
+  if(!r.ok) throw new Error(`supabase ${r.status} ${String(data&&data.code||'')} ${String(data&&data.message||'').slice(0,120)}`);
   return data;
 }
 const insertLead=row=>sb('leads',{method:'POST',headers:{Prefer:'return=representation'},body:JSON.stringify(row)}).then(d=>d&&d[0]);
