@@ -12,11 +12,11 @@ const supabaseKey = () => envAny('SUPABASE_SERVICE_ROLE_KEY', 'supabasekey', 'SU
 function json(status, body, extra={}) { return { statusCode: status, headers: { 'Content-Type':'application/json; charset=utf-8', 'X-Content-Type-Options':'nosniff', ...extra }, body: JSON.stringify(body) }; }
 // best-effort in-memory rate limit (per warm instance)
 const buckets = new Map();
-function rateOk(key, max, windowMs) { const now=Date.now(); const a=(buckets.get(key)||[]).filter(t=>now-t<windowMs); if(a.length>=max){buckets.set(key,a);return false;} a.push(now); buckets.set(key,a); return true; }
+function rateOk(key, max, windowMs) { const now=Date.now(); if(buckets.size>5000){for(const [k,v] of buckets){if(!v.length||now-v[v.length-1]>windowMs)buckets.delete(k);}} const a=(buckets.get(key)||[]).filter(t=>now-t<windowMs); if(a.length>=max){buckets.set(key,a);return false;} a.push(now); buckets.set(key,a); return true; }
 function clientIp(event){ const h=event.headers||{}; return (h['x-nf-client-connection-ip']||String(h['x-forwarded-for']||'').split(',')[0]||'unknown').trim(); }
 function validateLead(body={}) {
   const name=String(body.name||'').trim().slice(0,80);
-  const phone=String(body.phone||'').replace(/[\s()-]/g,'').slice(0,20);
+  const phone=String(body.phone||'').replace(/[۰-۹]/g,d=>'۰۱۲۳۴۵۶۷۸۹'.indexOf(d)).replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/[\s()-]/g,'').slice(0,20);
   const email=String(body.email||'').trim().slice(0,120);
   const service=String(body.service||'').trim();
   const description=String(body.description||'').trim().slice(0,2000);
@@ -60,10 +60,10 @@ const insertLead=row=>sb('leads',{method:'POST',headers:{Prefer:'return=represen
 const listLeads=()=>sb('leads?select=*&order=score.desc.nullslast,created_at.desc&limit=200');
 const updateLeadStatus=(id,status)=>sb(`leads?id=eq.${encodeURIComponent(id)}`,{method:'PATCH',headers:{Prefer:'return=representation'},body:JSON.stringify({status})}).then(d=>d&&d[0]);
 // Admin session: stateless HMAC-signed cookie
-function secret(){ return env('SESSION_SECRET')||adminPassword()||env('ADMIN_PASSWORD_HASH')||'change-me'; }
+function secret(){ return env('SESSION_SECRET')||adminPassword()||env('ADMIN_PASSWORD_HASH')||''; }
 function sign(payload){ return crypto.createHmac('sha256',secret()).update(payload).digest('base64url'); }
-function makeSession(){ const exp=Date.now()+1000*60*60*12; const p=Buffer.from(JSON.stringify({exp})).toString('base64url'); return `${p}.${sign(p)}`; }
-function sessionOk(event){
+function makeSession(){ if(!secret()) return ''; const exp=Date.now()+1000*60*60*12; const p=Buffer.from(JSON.stringify({exp})).toString('base64url'); return `${p}.${sign(p)}`; }
+function sessionOk(event){ if(!secret()) return false;
   const cookie=(event.headers&& (event.headers.cookie||event.headers.Cookie))||'';
   const m=cookie.match(/(?:^|;\s*)iman_admin=([^;]+)/); if(!m) return false;
   const [p,s]=decodeURIComponent(m[1]).split('.'); if(!p||!s) return false;

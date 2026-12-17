@@ -25,6 +25,7 @@ exports.handler = async (event) => {
       catch (e) { console.error('[supabase insert]', e.message); }
     }
     const notified = await L.sendTelegram(row, id);
+    if (!stored && !notified) return L.json(502, { ok: false, error: 'ثبت درخواست ناموفق بود؛ کمی بعد دوباره تلاش کن.' });
     return L.json(201, { ok: true, stored, notified, score: row.score });
   }
 
@@ -35,7 +36,9 @@ exports.handler = async (event) => {
     const body = parse(event) || {};
     if (!L.passwordOk(body.password || ''))
       return L.json(401, { ok: false, error: 'رمز اشتباه است.' });
-    return L.json(200, { ok: true }, { 'Set-Cookie': `iman_admin=${encodeURIComponent(L.makeSession())}; HttpOnly; Secure; SameSite=Strict; Path=/; Max-Age=${12 * 3600}` });
+    const sess = L.makeSession();
+    if (!sess) return L.json(503, { ok: false, error: 'تنظیمات ورود کامل نیست.' });
+    return L.json(200, { ok: true }, { 'Set-Cookie': `iman_admin=${encodeURIComponent(sess)}; HttpOnly; Secure; SameSite=Strict; Path=/; Max-Age=${12 * 3600}` });
   }
 
   // POST /api/admin/logout
